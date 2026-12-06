@@ -41,18 +41,22 @@ let lastConnectionDebug = 'iniciando';
 
 async function getSafeWaVersion() {
     try {
-        const res = await fetch('https://web.whatsapp.com/check-update?version=1&platform=web');
-        const json = await res.json();
-        if (json && json.currentVersion) {
-            return json.currentVersion.split('.').map(Number);
+        const res = await fetch('https://web.whatsapp.com/sw.js', {
+            headers: {
+                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+            }
+        });
+        const text = await res.text();
+        const match = text.match(/"client_revision":(\d+)/);
+        if (match && match[1]) {
+            return [2, 3000, Number(match[1])];
         }
     } catch (_) {}
     try {
-        const version = await getSafeWaVersion();
-        lastConnectionDebug = `conectando_v_${version.join(".")}`;
+        const { version } = await fetchLatestBaileysVersion();
         return version;
     } catch (_) {
-        return [2, 3000, 1015901307];
+        return [2, 3000, 1027934701];
     }
 }
 let connectWatchdog = null;
@@ -82,7 +86,7 @@ async function iniciarZap() {
             auth: state,
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            browser: Browsers.ubuntu('Chrome'),
+            browser: ['Ubuntu', 'Chrome', '22.04.4'],
             connectTimeoutMs: 60000,
             defaultQueryTimeoutMs: 0,
             keepAliveIntervalMs: 25000,
