@@ -37,6 +37,7 @@ if (!fs.existsSync(authPath)) {
 let sock = null;
 let qrCodeData = null;
 let isConnecting = false;
+let connectWatchdog = null;
 
 // Middleware de Segurança
 const verifyToken = (req, res, next) => {
