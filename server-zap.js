@@ -41,21 +41,11 @@ let lastConnectionDebug = 'iniciando';
 
 async function getSafeWaVersion() {
     try {
-        const res = await fetch('https://web.whatsapp.com/sw.js', {
-            headers: {
-                'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-            }
-        });
-        const text = await res.text();
-        const match = text.match(/"client_revision":(\d+)/);
-        if (match && match[1]) {
-            return [2, 3000, Number(match[1])];
-        }
-    } catch (_) {}
-    try {
-        const { version } = await fetchLatestBaileysVersion();
+        const { version, isLatest } = await fetchLatestBaileysVersion();
+        console.log(`📦 Baileys version: ${version.join('.')} (latest: ${isLatest})`);
         return version;
-    } catch (_) {
+    } catch (e) {
+        console.warn('⚠️ Falha ao buscar versão Baileys, usando padrão:', e.message);
         return [2, 3000, 1027934701];
     }
 }
@@ -86,7 +76,7 @@ async function iniciarZap() {
             auth: state,
             printQRInTerminal: false,
             logger: pino({ level: 'silent' }),
-            browser: ['Ubuntu', 'Chrome', '22.04.4'],
+            browser: Browsers.ubuntu('Chrome'),
             connectTimeoutMs: 60000,
             defaultQueryTimeoutMs: 0,
             keepAliveIntervalMs: 25000,
@@ -121,7 +111,7 @@ async function iniciarZap() {
                     }
                 }
                 
-                setTimeout(iniciarZap, 5000);
+                if (!global.reconnectTimer) { global.reconnectTimer = setTimeout(() => { global.reconnectTimer = null; iniciarZap(); }, 6000); }
             } else if (connection === 'open') {
                 isConnecting = false;
                 console.log('✅ SISTEMA ZAP ONLINE E PRONTO NO RENDER!');
