@@ -37,6 +37,24 @@ if (!fs.existsSync(authPath)) {
 let sock = null;
 let qrCodeData = null;
 let isConnecting = false;
+let lastConnectionDebug = 'iniciando';
+
+async function getSafeWaVersion() {
+    try {
+        const res = await fetch('https://web.whatsapp.com/check-update?version=1&platform=web');
+        const json = await res.json();
+        if (json && json.currentVersion) {
+            return json.currentVersion.split('.').map(Number);
+        }
+    } catch (_) {}
+    try {
+        const version = await getSafeWaVersion();
+        lastConnectionDebug = `conectando_v_${version.join(".")}`;
+        return version;
+    } catch (_) {
+        return [2, 3000, 1015901307];
+    }
+}
 let connectWatchdog = null;
 
 // Middleware de Segurança
@@ -85,12 +103,13 @@ async function iniciarZap() {
             if (connection === 'close') {
                 isConnecting = false;
                 const status = lastDisconnect?.error?.output?.statusCode;
+                lastConnectionDebug = `fechado_status_${status || 'desconhecido'}_${lastDisconnect?.error?.message || ''}`;
                 console.log(`⚠️ Conexão perdida (Status: ${status || 'desconhecido'}). Reconectando...`);
                 qrCodeData = null;
                 sock = null;
                 
                 // Se a sessão foi deslogada no celular (401, 403, 501), limpa credenciais
-                const sessaoInvalida = [401, 403, DisconnectReason.loggedOut].includes(status);
+                const sessaoInvalida = [401, 403, 405, 501, DisconnectReason.loggedOut].includes(status);
                 if (sessaoInvalida) {
                     console.log("❌ Sessão revogada. Limpando credenciais antigas...");
                     if (fs.existsSync(authPath)) {
@@ -166,7 +185,7 @@ app.post('/api/enviar', verifyToken, async (req, res) => {
 app.get('/api/status', verifyToken, (req, res) => {
     if (sock && sock.user) return res.json({ status: 'online' });
     if (qrCodeData) return res.json({ status: 'aguardando_qr', qr: qrCodeData });
-    res.json({ status: 'inicializando' });
+    res.json({ status: 'inicializando', debug: lastConnectionDebug });
 });
 // Adicione esta rota no código do microserviço do WhatsApp (porta 3001)
 app.get('/api/reset-session', verifyToken, (req, res) => {
